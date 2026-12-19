@@ -85,3 +85,51 @@ test("XHS video stays on the direct path even for enabled web hosts", (t) => {
   assert.equal(article.video, "https://example.org/movie.mp4");
   assert.equal(article.body, "demo");
 });
+const { newSession, isolatedEnv } = require("../src/browser-session");
+const fs = require("node:fs"),
+  path = require("node:path");
+function sessionFor(t) {
+  const s = newSession();
+  t.after(() => fs.rmSync(s.temp, { recursive: true, force: true }));
+  fs.mkdirSync(s.profile);
+  return s;
+}
+test("separate requests get separate profiles and no inherited OpenCLI settings", async (t) => {
+  const a = sessionFor(t),
+    b = sessionFor(t);
+  assert.notEqual(a.profile, b.profile);
+  assert(a.args.includes("--user-data-dir=" + a.profile));
+  assert(a.args.includes("--disable-extensions"));
+  const id = "/devtools/browser/abcd-1234";
+  fs.writeFileSync(
+    path.join(a.profile, "DevToolsActivePort"),
+    "12345\r\n" + id,
+  );
+  const env = await isolatedEnv(
+    a,
+    async (port) => "ws://127.0.0.1:" + port + id,
+    {
+      OPENCLI_CDP_ENDPOINT: "http://localhost:9999",
+      opencli_profile: "personal",
+      OPENCLI_CONFIG_DIR: "personal",
+      OPENCLI_CDP_INIT_SCRIPT: "script.js",
+      NODE_OPTIONS: "--require=other",
+    },
+  );
+  assert.deepEqual(env, {
+    OPENCLI_CDP_ENDPOINT: "http://127.0.0.1:12345",
+    OPENCLI_CONFIG_DIR: path.join(a.temp, "opencli"),
+  });
+});
+test("missing, malformed or mismatched temporary browser fails closed", async (t) => {
+  const s = sessionFor(t),
+    file = path.join(s.profile, "DevToolsActivePort");
+  await assert.rejects(isolatedEnv(s), /ENOENT/);
+  fs.writeFileSync(file, "99999\n/devtools/browser/abcd");
+  await assert.rejects(isolatedEnv(s), /invalid_browser_endpoint/);
+  fs.writeFileSync(file, "12345\n/devtools/browser/abcd");
+  await assert.rejects(
+    isolatedEnv(s, async () => "ws://127.0.0.1:12345/devtools/browser/ffff"),
+    /browser_identity_mismatch/,
+  );
+});

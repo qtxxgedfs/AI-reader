@@ -24,3 +24,7 @@
 4. 运行 npm test 和可选联网测试。升级 OpenCLI 时检查命令行参数、包入口、输出布局及知乎边界匹配。
 
 调用者使用 engine、platform、dir、body、errors 和 media 判断结果，CLI 省略 body。媒体失败时须检查 errors。OpenCLI 导出与直连归档的内容结构和时间显示可能有差异。
+
+## 浏览器会话边界
+
+src/browser-session.js 负责创建每次读取独有的目录、生成启动参数及校验 DevToolsActivePort 与本机浏览器身份。新增 OpenCLI 命令必须复用 src/adapters/opencli.js 的临时会话生命周期，禁止继承个人配置或在失败时使用默认 Browser Bridge。升级上游时重新测试失败路径及目录清理。

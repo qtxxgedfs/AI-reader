@@ -1,7 +1,7 @@
 const { prepare, save } = require("../archive");
 const fs = require("node:fs"),
   path = require("node:path"),
-  os = require("node:os");
+  { newSession, isolatedEnv } = require("../browser-session");
 const { spawn, execFile } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
 const cli = path.join(
@@ -54,22 +54,9 @@ async function archive(source, platform) {
       .map((p) => path.join(p, "Microsoft/Edge/Application/msedge.exe")),
   ].find((p) => p && fs.existsSync(p));
   if (!exe) throw Error("edge_missing");
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ai-reader-"));
-  const profile = path.join(temp, "profile"),
-    out = path.join(temp, "out");
-  const edge = spawn(
-    exe,
-    [
-      "--headless=new",
-      "--no-first-run",
-      "--no-default-browser-check",
-      "--disable-sync",
-      "--remote-debugging-port=0",
-      "--user-data-dir=" + profile,
-      "about:blank",
-    ],
-    { windowsHide: true, stdio: "ignore" },
-  );
+  const session = newSession();
+  const { temp, profile, out, args: browserArgs } = session;
+  const edge = spawn(exe, browserArgs, { windowsHide: true, stdio: "ignore" });
   let failed = false;
   edge.on("error", () => (failed = true));
   const stopped = new Promise((r) => edge.once("close", r));
@@ -78,15 +65,12 @@ async function archive(source, platform) {
     for (let i = 0; i < 75 && !failed && !fs.existsSync(file); i++)
       await delay(200);
     if (!fs.existsSync(file)) throw Error("edge_start_failed");
-    const port = fs.readFileSync(file, "utf8").split(/\s/)[0];
-    const env = {
-      ...process.env,
-      OPENCLI_CDP_ENDPOINT: "http://127.0.0.1:" + port,
-    };
-    delete env.OPENCLI_CDP_INIT_SCRIPT;
     const args =
       platform === "wechat" ? ["weixin", "download"] : ["web", "read"];
     for (let i = 0; i < 2; i++) {
+      if (failed || edge.exitCode !== null || edge.signalCode)
+        throw Error("edge_stopped");
+      const env = await isolatedEnv(session);
       try {
         await require("node:util").promisify(execFile)(
           process.execPath,
