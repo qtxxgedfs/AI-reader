@@ -40,6 +40,8 @@ OpenCLI 以固定版本依赖引入，不改上游。浏览器使用独立临时
 
 ## 接入 Agent
 
+要跨目录使用，请先看[多宿主安装、验收和卸载指南](docs/agent-integration.md)。
+
 - **MCP**：将 [配置示例](config/mcp.example.json) 的路径换成项目绝对路径，合并到客户端。工具 read_article 接收 {"url":"完整网址"}，返回的 body 是 Markdown。
 - **CLI**：以参数数组调用 node、reader.js 和完整链接，读取 stdout JSON，再打开 dir/article.md。非零退出时检查 stderr。
 - **Skill**：参考 [SKILL.md](skills/ai-reader/SKILL.md)，按宿主要求复制并修改绝对路径。试着发送「看一下这个链接，区分原文和补充资料，教我做一个能验证的小实验」。

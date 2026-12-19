@@ -40,7 +40,7 @@ async function main() {
     const {
       StdioServerTransport,
     } = require("@modelcontextprotocol/sdk/server/stdio.js");
-    const server = new McpServer({ name: "ai-reader", version: "1.0.0" });
+    const server = new McpServer({ name: "ai-reader", version: require("./package.json").version });
     server.registerTool(
       "read_article",
       {

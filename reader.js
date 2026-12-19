@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 const { route } = require("./src/router");
 const { archive } = require("./src/adapters/opencli");
 const { get, parse, direct } = require("./src/adapters/direct");
@@ -16,10 +17,21 @@ async function read(source, local) {
   return direct(source, local);
 }
 module.exports = { get, read, parse };
-if (require.main === module)
-  read(process.argv[2], process.argv[3])
-    .then(({ body, ...r }) => console.log(JSON.stringify(r)))
-    .catch((e) => {
-      console.error(e.message);
-      process.exitCode = 1;
-    });
+if (require.main === module) {
+  const arg = process.argv[2];
+  if (arg === "--version") {
+    console.log(require("./package.json").version);
+  } else if (!arg || ["--help", "-h"].includes(arg)) {
+    console.log(
+      "Usage: ai-reader <public-url> [saved.html] | --mcp | --version",
+    );
+  } else if (arg === "--mcp") {
+    require("./server.js");
+  } else
+    read(process.argv[2], process.argv[3])
+      .then(({ body, ...r }) => console.log(JSON.stringify(r)))
+      .catch((e) => {
+        console.error(e.message);
+        process.exitCode = 1;
+      });
+}
