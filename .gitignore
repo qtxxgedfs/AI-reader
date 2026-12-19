@@ -1,0 +1,13 @@
+node_modules/
+library/
+experiments/
+*.local
+*.zip
+*.log
+.env
+.env.*
+coverage/
+config/mcp.json
+docs/opencli.md
+docs/acceptance.md
+.DS_Store
