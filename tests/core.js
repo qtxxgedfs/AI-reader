@@ -133,3 +133,78 @@ test("missing, malformed or mismatched temporary browser fails closed", async (t
     /browser_identity_mismatch/,
   );
 });
+
+const { channelId, match: matchChannel } = require("../src/adapters/channels");
+test("channels accepts only supported share origins", () => {
+  assert.equal(channelId("https://weixin.qq.com/sph/abc"), "abc");
+  assert.equal(
+    channelId("https://channels.weixin.qq.com/finder-preview/pages/sph?id=abc"),
+    "abc",
+  );
+  assert.ok(!channelId("https://weixin.qq.com.example.org/sph/abc"));
+});
+test("channels requires one exact author and normalized title", () => {
+  const item = {
+    title: "提前一百年通知丧尸来袭，最后全靠一首歌活命",
+    author: "知识暴躁哥",
+  };
+  const hit = {
+    ...item,
+    bvid: "BV16wUvzBEgi",
+    title: '<em class="keyword">' + item.title + "</em>",
+  };
+  assert.equal(matchChannel(item, [hit]), hit.bvid);
+  for (const rows of [
+    [hit, hit],
+    [{ ...hit, author: "其他" }],
+    [{ ...hit, title: item.title + "续集" }],
+    [{ ...hit, bvid: "../" }],
+    [],
+  ])
+    assert.equal(matchChannel(item, rows), undefined);
+});
+const { webFallback } = require("../src/web-fallback");
+test("web fallback labels candidates and excludes unrelated hits", async () => {
+  const r = {
+    title: "提前一百年通知丧尸来袭",
+    author: "知识暴躁哥",
+    source: "https://example.org/secret",
+    errors: [],
+  };
+  const body = await webFallback(r, async (url) => {
+    assert.ok(!decodeURIComponent(url).includes("secret"));
+    return {
+      data: Buffer.from(
+        "<rss><channel><item><title>提前一百年通知丧尸来袭 - 知识暴躁哥</title><link>https://video.example.org/watch</link></item><item><title>其他视频</title><link>https://example.org/other</link></item></channel></rss>",
+      ),
+    };
+  });
+  assert.equal(r.searchStatus, "candidates");
+  assert.equal(r.candidates.length, 1);
+  assert.match(body, /尚未核实/);
+});
+test("missing matches and search errors preserve query and preview", async () => {
+  for (const [xml, status] of [
+    ["<rss><channel/></rss>", "no_match"],
+    ["<html/>", "search_failed"],
+  ]) {
+    const r = { title: "有完整标题的公开视频", errors: [] };
+    await webFallback(r, async () => ({ data: Buffer.from(xml) }));
+    assert.equal(r.searchStatus, status);
+    assert.equal(r.searchQuery, r.title);
+  }
+});
+test("complete, local, linked or insufficient metadata skips web requests", async () => {
+  let calls = 0;
+  for (const item of [
+    { media: "video.mp4" },
+    { localImport: true },
+    { alternate: "https://example.org" },
+    { title: "短" },
+  ]) {
+    await webFallback({ title: "有完整标题的公开视频", ...item }, async () => {
+      calls++;
+    });
+  }
+  assert.equal(calls, 0);
+});

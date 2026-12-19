@@ -117,11 +117,44 @@ function parse(html, url) {
     body: new Turndown({ headingStyle: "atx" }).turndown(root.html()),
   };
 }
-async function direct(source, local) {
+async function direct(source, local, findVideo = true) {
   const { data, url } = local
       ? { data: fs.readFileSync(local), url: source }
       : await get(source),
-    a = parse(data.toString(), url);
+    html = data.toString();
+  let a;
+  try {
+    a = parse(html, url);
+    if (!local && !a.video && /<meta\b[^>]+og:type/i.test(html)) {
+      const $ = cheerio.load(html);
+      if (
+        /^video(\.|$)/i.test(
+          $('meta[property="og:type"]').attr("content") || "",
+        )
+      ) {
+        a.previewOnly = true;
+        a.author ||= $('meta[name="author"]').attr("content") || "";
+      }
+    }
+  } catch (e) {
+    if (local || !findVideo || e.message !== "no_article") throw e;
+    const $ = cheerio.load(html);
+    const meta = (k) =>
+      $('meta[property="' + k + '"]')
+        .attr("content")
+        ?.trim();
+    const title = meta("og:title");
+    if (!title || !/^video(\.|$)/i.test(meta("og:type") || "")) throw e;
+    a = {
+      platform: "web",
+      title,
+      author:
+        meta("article:author") || $("meta[name=author]").attr("content") || "",
+      images: [],
+      body: meta("og:description") || title,
+      previewOnly: true,
+    };
+  }
   const { body, images, video, ...info } = a;
   if (!body.trim() && !video) throw Error("empty article");
   const dir = prepare(
@@ -225,6 +258,12 @@ async function direct(source, local) {
     total: images.length,
     errors,
   };
+  if (findVideo && !local && !media && (video || a.previewOnly)) {
+    result.previewOnly = true;
+    md +=
+      "\n\n仅获取预览，未取得视频。\n\n" +
+      (await require("../web-fallback").webFallback(result, get));
+  }
   return save(
     result,
     md,

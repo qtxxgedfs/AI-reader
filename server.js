@@ -1,6 +1,14 @@
-﻿const { read } = require("./reader");
+const { read } = require("./reader");
 const { z } = require("zod");
-const schema = { url: z.string().url().max(8192) };
+const schema = {
+  url: z.string().url().max(8192),
+  findVideo: z
+    .boolean()
+    .optional()
+    .describe(
+      "Defaults to true. Search public video metadata on Bilibili or Bing when incomplete. Set false to disable.",
+    ),
+};
 async function main() {
   if (process.argv[2] === "http") {
     const http = require("node:http");
@@ -26,8 +34,8 @@ async function main() {
             body += part;
             if (body.length > 16384) return send(413, { error: "too large" });
           }
-          const { url } = z.object(schema).parse(JSON.parse(body));
-          send(200, await read(url));
+          const { url, findVideo } = z.object(schema).parse(JSON.parse(body));
+          send(200, await read(url, undefined, findVideo));
         } catch (e) {
           send(400, { error: e.message });
         }
@@ -40,7 +48,10 @@ async function main() {
     const {
       StdioServerTransport,
     } = require("@modelcontextprotocol/sdk/server/stdio.js");
-    const server = new McpServer({ name: "ai-reader", version: require("./package.json").version });
+    const server = new McpServer({
+      name: "ai-reader",
+      version: require("./package.json").version,
+    });
     server.registerTool(
       "read_article",
       {
@@ -48,10 +59,15 @@ async function main() {
           "Read a public WeChat, Xiaohongshu, Zhihu or web article URL and archive locally. Return Markdown, media paths and partial download errors.",
         inputSchema: schema,
       },
-      async ({ url }) => {
+      async ({ url, findVideo }) => {
         try {
           return {
-            content: [{ type: "text", text: JSON.stringify(await read(url)) }],
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(await read(url, undefined, findVideo)),
+              },
+            ],
           };
         } catch (e) {
           return {

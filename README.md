@@ -1,4 +1,4 @@
-﻿# AI Reader
+# AI Reader
 
 把一条公开链接交给 Agent，获取可引用的 Markdown、图片和视频，再基于原文查资料、做教学或实现原型。提供 CLI、MCP（stdio）和本机 HTTP 三种入口。阅读器负责获取与归档，讲解和研究由调用它的 Agent 完成。
 
@@ -55,3 +55,11 @@ OpenCLI 以固定版本依赖引入，不改上游。浏览器使用独立临时
 
 npm test 使用合成样本，不需要账号或外网。可选联网测试需先将 AI_READER_TEST_URL 设为你有权访问、包含图片的公开文章，再运行 node tests/live.js。它通过 MCP 和 HTTP 各下载一次并临时使用 8791 端口。
 
+
+### 公开视频仅能预览时自动找同款
+
+直接运行 `node reader.js 'https://weixin.qq.com/sph/分享标识'`。视频号使用临时无头 Edge 读取公开预览，默认向 B 站发送标题关键词。作者显示名和规范化标题唯一匹配时返回 alternate，并尝试用 PATH 中的 yt-dlp、ffmpeg、ffprobe 下载和校验（最高 720p）。下载失败仍保留链接。
+
+没有唯一匹配时，用公开作者名和标题查询 Bing。直接解析器识别到仅有 Open Graph 视频信息的页面或视频下载失败时也会尝试网页搜索。不会向搜索引擎提交原始分享链接、Cookie 或正文。使用 `--no-search` 或 HTTP/MCP 的 `findVideo: false` 禁止外部检索。保留旧参数 `--find-video`。本地导入不搜索。
+
+查看 media、previewOnly、errors 和 searchStatus。candidates 仅是待核实的公开链接，不自动访问；无法确认时保留 searchQuery 供 AI 继续检索。缺少有效标题、页面完全不可读或需验证时可能无法检索。匹配不保证两个版本逐帧相同。
