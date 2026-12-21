@@ -29,7 +29,7 @@ CLI 输出 JSON，dir 是本机归档目录。查看 article.md 和 metadata.jso
 
 1. 在项目目录运行 `npm run edge:install`。它将文件复制到当前用户的 `%LOCALAPPDATA%\AI-Reader\edge`，并在 HKCU 下注册 Edge Native Messaging 主机 `com.aireader.zhihu`。保留本机 Node.js。
 2. 在一个常用 Edge 配置中打开 `edge://extensions`，启用开发人员模式，选择“加载解压缩的扩展”，选中命令输出的 extension 文件夹。允许扩展访问 www.zhihu.com。更新时重新运行安装命令并重新加载扩展。
-3. 让 Agent 使用本版本的 reader.js 或 server.js，已有 MCP 服务需重启。照常发送回答链接，无需预先打开回答或点击扩展。用 `node reader.js 'https://www.zhihu.com/question/问题ID/answer/回答ID'` 也可测试。查看返回的 engine，扩展成功时为 `edge-extension`。
+3. 用 `npm run edge:status` 检查本机通信是否在线。让 Agent 使用本版本的 reader.js 或 server.js，已有 MCP 服务需重启。照常发送回答链接，无需预先打开回答或点击扩展。用 `node reader.js 'https://www.zhihu.com/question/问题ID/answer/回答ID'` 也可测试。查看返回的 engine，扩展成功时为 `edge-extension`。
 
 公开阅读页未命中时，已安装的扩展通过本机命名管道接收规范化的知乎回答网址，在安装扩展的 Edge 中新建后台标签页、尝试展开目标回答、提取正文和已显示的评论，然后关闭仍在目标地址且未激活的任务标签。它不读取其他标签页的内容，也不导出 Cookie。访问会使用该浏览器现有的网站会话，可能留下历史记录。不要向不可信进程开放本机 HTTP 服务。浏览器未运行时会尝试后台启动，建议保持一个 Edge 窗口打开。站点验证、权限不足或浏览器策略仍可能阻止读取。
 

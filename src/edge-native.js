@@ -172,9 +172,34 @@ async function installedAnswer(url) {
   throw Error("edge_extension_offline");
 }
 
+async function status() {
+  if (process.platform !== "win32" || !fs.existsSync(config))
+    throw Error("Run npm run edge:install first");
+  await new Promise((resolve, reject) => {
+    const socket = net.createConnection(pipe(), () => {
+      socket.end();
+      resolve();
+    });
+    socket.on("error", () =>
+      reject(
+        Error(
+          "Offline. Enable or reload AI Reader - Zhihu at edge://extensions. Expected ID: " +
+            origin.split("/")[2],
+        ),
+      ),
+    );
+  });
+  console.log("AI Reader Edge native host connected");
+}
+
 if (require.main === module) {
   const arg = process.argv[2];
   if (arg === origin) host(pipe(), process.stdin, process.stdout);
+  else if (arg === "status")
+    status().catch((e) => {
+      console.error(e.message);
+      process.exitCode = 1;
+    });
   else if (["install", "remove"].includes(arg)) install(arg === "remove");
   else throw Error("unknown_origin");
 }

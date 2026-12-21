@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test tests/core.js tests/entry.js tests/zhihu.js tests/edge.js",
     "edge:install": "node src/edge-native.js install",
+    "edge:status": "node src/edge-native.js status",
     "edge:remove": "node src/edge-native.js remove",
     "mcp": "node server.js",
     "http": "node server.js http"
