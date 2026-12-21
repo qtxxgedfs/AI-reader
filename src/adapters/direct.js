@@ -1,5 +1,6 @@
 const { prepare, save } = require("../archive");
 const { parseNote } = require("./xiaohongshu");
+const { answerTarget, parseAnswer, readAnswer } = require("./zhihu-answer");
 const fs = require("fs"),
   path = require("path"),
   dns = require("dns").promises,
@@ -52,7 +53,7 @@ async function get(url, limit = 16, hops = 5) {
   }
   return { data: Buffer.concat(parts), url: u.href };
 }
-function parse(html, url) {
+function parse(html, url, publicPage = false) {
   const $ = cheerio.load(html),
     u = new URL(url),
     meta = (k) => $('meta[property="' + k + '"]').attr("content") || "";
@@ -61,6 +62,7 @@ function parse(html, url) {
     account = "",
     date = "",
     platform = "web",
+    comments,
     root,
     video = "";
   if (u.hostname === "mp.weixin.qq.com") {
@@ -78,8 +80,17 @@ function parse(html, url) {
       ({ title, author, date, root, video } = parseNote(html, $));
     } else if (/(^|\.)zhihu\.com$/.test(u.hostname)) {
       platform = "zhihu";
-      root = $(".Post-RichText,.RichContent-inner,.RichText").first();
-      author = meta("article:author");
+      const target = answerTarget(url);
+      if (target) {
+        ({ title, author, date, root, comments } = parseAnswer(
+          $,
+          target,
+          publicPage,
+        ));
+      } else {
+        root = $(".Post-RichText,.RichContent-inner,.RichText").first();
+        author = meta("article:author");
+      }
     } else root = $("article,main,[role=main]").first();
   }
   if (platform === "web" && !root.length && $("body p").text().length > 400)
@@ -113,19 +124,30 @@ function parse(html, url) {
     account,
     date,
     images,
+    ...(comments && { comments }),
     video,
     body: new Turndown({ headingStyle: "atx" }).turndown(root.html()),
   };
 }
 async function direct(source, local, findVideo = true) {
-  const { data, url } = local
-      ? { data: fs.readFileSync(local), url: source }
-      : await get(source),
-    html = data.toString();
+  const target = answerTarget(source);
+  if (target) source = target.url;
+  let page;
+  if (local) page = { data: fs.readFileSync(local), url: source };
+  else if (target)
+    page = await readAnswer(
+      target,
+      get,
+      parse,
+      process.env.AI_READER_DIRECT === "1",
+    );
+  else page = await get(source);
+  const { data, url, article, engine = "direct", fetchedUrl } = page;
+  const html = article ? "" : data.toString();
   let a;
   try {
-    a = parse(html, url);
-    if (!local && !a.video && /<meta\b[^>]+og:type/i.test(html)) {
+    a = article || parse(html, url);
+    if (!target && !local && !a.video && /<meta\b[^>]+og:type/i.test(html)) {
       const $ = cheerio.load(html);
       if (
         /^video(\.|$)/i.test(
@@ -194,6 +216,26 @@ async function direct(source, local, findVideo = true) {
     }
   }
   await Promise.all(Array.from({ length: 4 }, worker));
+  if (a.comments) {
+    fs.writeFileSync(
+      path.join(dir, "comments.json"),
+      JSON.stringify(a.comments, null, 2),
+    );
+    const { rows, ...summary } = a.comments;
+    info.comments = { ...summary, captured: rows.length };
+    if (rows.length)
+      md +=
+        "\n\n## 页面可见评论\n\n" +
+        rows
+          .map(
+            (row) =>
+              "- " +
+              (row.author || "匿名") +
+              "：" +
+              row.content.replace(/\s*\n/g, " "),
+          )
+          .join("\n");
+  }
   let media = "";
   if (video) {
     try {
@@ -248,7 +290,8 @@ async function direct(source, local, findVideo = true) {
     }
   }
   const result = {
-    engine: "direct",
+    engine,
+    ...(fetchedUrl && { fetchedUrl }),
     localImport: !!local,
     media,
     ...info,

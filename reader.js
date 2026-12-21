@@ -8,6 +8,7 @@ async function read(source, local, findVideo = true) {
     return channels(source, findVideo);
   const platform =
     !local && process.env.AI_READER_DIRECT !== "1" && route(source);
+  if (platform === "zhihu-answer") return direct(source, local, findVideo);
   if (platform) {
     try {
       return await archive(source, platform);

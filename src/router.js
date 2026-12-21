@@ -1,3 +1,4 @@
+const { answerTarget } = require("./adapters/zhihu-answer");
 function route(source) {
   const u = new URL(source);
   if (u.protocol !== "https:" || u.port || u.username || u.password) return;
@@ -7,6 +8,7 @@ function route(source) {
     /^\/s(?:\/[-\w]+)?$/.test(u.pathname)
   )
     return "wechat";
+  if (answerTarget(source)) return "zhihu-answer";
   if (u.hostname === "www.zhihu.com" && /^\/pin\/\d+\/?$/.test(u.pathname))
     return "zhihu";
   if (

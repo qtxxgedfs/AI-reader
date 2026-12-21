@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "AI Reader - Zhihu",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwSeYCiXwo9lD0uUhhV8IRdnGbSYIbwCqsQJXyQGN1WS0Yqe/IcTH4bT6UaWT1VgBe/jMJ/DoOEDVAHGDcR3l0uvkx7jPYUCanZGfor7NllO2ctmkavgc3d6guHJRyTYzCcvVktDcn80mZzxAfIPCp2+GzxbRvKPIsSZJyWWOVJzzYdF6RQRncB0m4vHH3vl/CZBaPSmh1EQByO2M7uNWe5vairAxMYS8/tYYpxCTAfgZI2yxQuK4SjzG6PNgrH5HTmCiH4/EvgLhbbLkQefBuyFKCYMWm5wzxG6KrQxIzYCr5pwMFWx5Huk4w5wCRhL4lXMcW/u/hq5lrUHfKgIR3wIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.zhihu.com/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  }
+}
